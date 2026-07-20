@@ -2,6 +2,10 @@
 
 Ce robot Discord vérifie en continu la présence de logements libres et prévient l'utilisateur par message privé Discord le cas échéant.
 
+Dans cette version, le robot extrait du site de Césal la présence de logement toutes les 5 minutes. Il envoie alors un message à l'utilisateur uniquement si un logement est effectivement disponible. Autrement, il rappelle qu'il est en marche toutes les 6 heures.
+
+Les résidences à surveiller et les utilisateurs à prévenir sont des paramètres modifiables.
+
 ## Usage
 
 Ce robot nécessite les éléments suivants :
@@ -14,7 +18,7 @@ Les clés correspondantes sont à entrer en tête du fichier de code.
 
 Pensez également à indiquer le chemin jusqu'au fichier de cookies et la date de fin de reservation désirée.
 
-**Pour reçevoir les messages privés du bot, vous devez avoir un serveur en commum avec lui**
+**Pour reçevoir les messages privés du bot, vous devez avoir un serveur en commum avec lui**. Une fois cela fait, ajoutez dans le code votre ID discord à la liste des utilisateurs à notifier : [Comment obtenir mon Discord ID ?| https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID#h_01HRSTXPS5H5D7JBY2QKKPVKNA]
 
 Ce script a été construit pour tourner en continu, et fonctionnera au mieux sur une machine fixe connectée en permanence à Internet.
 
