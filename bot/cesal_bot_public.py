@@ -28,11 +28,11 @@ CESAL_PASSWORD = "*** INSERT CESAL CREDENTIAL HERE ***"
 DISCORD_TOKEN = "*** INSERT DISCORD APP CREDENTIAL HERE ***"
 DISCORD_USERS = []  # List of Discord user IDs to notify
 
-END_DATE = "30/06/2026"  # Enter desired end of stay at Cesal JJ/MM/YYYY
+END_DATE = "30/06/2027"  # Enter desired end of stay at Cesal JJ/MM/YYYY
 
-COOKIE_FILE = "/Path/to/cookiesfile.txt"
+COOKIE_FILE = "*** INSERT /Path/to/cookiesfile.txt ***"
 
-
+REZ = [1, 2, 3, 4, 5, 6]  # Choose which residences to monitor (1 to 6)
 ######################
 # Selenium functions #
 ######################
@@ -137,6 +137,7 @@ async def get_availability(cookiejar=None):
 
         # Now anyway connected:
         driver.get(RESA_PAGE)
+        print
 
         select_element = driver.find_element(
             By.NAME, "date_arrivee")
@@ -150,7 +151,7 @@ async def get_availability(cookiejar=None):
         WebDriverWait(driver, 20).until(
             EC.invisibility_of_element_located((By.ID, "page_loading"))
         )
-        print("Date selection : " + latest_date + " - 30-06-2026")
+        print("Date selection : " + latest_date + " - " + END_DATE)
 
         # Now sumbit form
         valider_btn = WebDriverWait(driver, 10).until(
@@ -171,9 +172,9 @@ async def get_availability(cookiejar=None):
                     By.ID, "residence_"+str(i)+"_logements_disponibles")
                 print("Résidence " + str(i) + " : " + element_REZ.text)
                 if element_REZ.text == "Aucun logement disponible":
-                    avail_tab.append(False)
+                    avail_tab.append(0)
                 else:
-                    avail_tab.append(True)
+                    avail_tab.append(int(element_REZ.text[0]))
                 avail_string += "Résidence " + \
                     str(i) + " : " + element_REZ.text + "\n"
             except NoSuchElementException:
@@ -183,7 +184,7 @@ async def get_availability(cookiejar=None):
         return avail_tab, avail_string, msg
     except Exception as e:
         print(f"An error occurred: {e}")
-        return None, None, str(e)
+        return [], None, str(e)
     finally:
         try:
             driver.quit()
@@ -202,7 +203,6 @@ intents.message_content = True
 client = discord.Client(intents=intents)
 
 # List of user IDs to send messages to
-to_message = DISCORD_USERS
 
 
 async def send_all(users, msg):
@@ -219,71 +219,136 @@ def is_auto_fetch_running():
 async def on_ready():
     print(f'We have logged in as {client.user}')
     if not is_auto_fetch_running():
-        users = [await client.fetch_user(id) for id in to_message]
-        asyncio.create_task(auto_fetch(users))
+        asyncio.create_task(auto_fetch())
     else:
         print("auto_fetch task is already running")
 
 
+def print_avail(avail_tab):
+    res = ""
+    for rez in REZ:
+        if avail_tab[rez-1] > 0:
+            res = res + "Résidence " + \
+                str(rez) + " : " + \
+                str(avail_tab[rez-1]) + " Logement disponible \n"
+        else:
+            res = res + "Résidence " + \
+                str(rez) + " : Aucun logement disponible \n"
+    return res
+
+
 @client.event
 async def on_message(message):
+    global REZ
+    global DISCORD_USERS
     if message.author == client.user:
         return
 
+    if message.content.startswith('$setrez:'):
+        text = message.content
+        rez_string = text[len('$setrez:'):].strip()
+        rez_list = rez_string.split(',')
+        REZ = []
+        for rez in rez_list:
+            try:
+                rez_num = int(rez.strip())
+                if 1 <= rez_num <= 6:
+                    REZ.append(rez_num)
+            except ValueError:
+                continue
+        await message.channel.send(
+            "Résidences à monitorer mises à jour : " + str(REZ))
+
+    if message.content.startswith('$adduser:'):
+        text = message.content
+        user_id_string = text[len('$adduser:'):].strip()
+        try:
+            user_id = int(user_id_string)
+            if user_id not in DISCORD_USERS:
+                DISCORD_USERS.append(user_id)
+                await message.channel.send(
+                    f"Utilisateur {user_id} ajouté à la liste des notifications.")
+            else:
+                await message.channel.send(
+                    f"Utilisateur {user_id} est déjà dans la liste des notifications.")
+        except ValueError:
+            await message.channel.send("ID utilisateur invalide.")
+
+    if message.content.startswith('$removeuser:'):
+        text = message.content
+        user_id_string = text[len('$removeuser:'):].strip()
+        try:
+            user_id = int(user_id_string)
+            if user_id in DISCORD_USERS:
+                DISCORD_USERS.remove(user_id)
+                await message.channel.send(
+                    f"Utilisateur {user_id} supprimé de la liste des notifications.")
+            else:
+                await message.channel.send(
+                    f"Utilisateur {user_id} n'est pas dans la liste des notifications.")
+        except ValueError:
+            await message.channel.send("ID utilisateur invalide.")
+
+    if message.content.startswith('$listusers'):
+        await message.channel.send(
+            "Utilisateurs dans la liste des notifications : " + str(DISCORD_USERS))
+
     if message.content.startswith('$logement'):
-        await message.channel.send("checking availability...")
-        _, avail, msg = await get_availability()
+        await message.channel.send("heuuum jvais regarder, attends un peu stp")
+        avail_tab, avail, msg = await get_availability()
         if avail is None:
-            await message.channel.send("Error")
+            await message.channel.send("Erreur")
         else:
             print(avail)
-            await message.channel.send(avail)
+            await message.channel.send(print_avail(avail_tab))
         if msg != "":
             await message.channel.send(msg)
+
+    if message.content.startswith('$cookies'):
+        # get_cookies()
+        # await message.channel.send("cookies done")
+        await message.channel.send("not available in this version of the bot")
+
     if message.content.startswith('$cstring:'):
         text = message.content
         cookie_string = text[len('$cstring:'):].strip()
         write_cookies_to_file(cookie_string)
         await message.channel.send("cookiesfile.txt updated with provided string")
+
     if message.content.startswith('$restart'):
         if not is_auto_fetch_running():
-            users = [await client.fetch_user(id) for id in to_message]
+            users = [await client.fetch_user(id) for id in DISCORD_USERS]
             asyncio.create_task(auto_fetch(users))
         else:
             await message.channel.send("auto_fetch task is already running")
 
-# async def auto_shutdown():
-#     await asyncio.sleep(360)
-#     print("Shut down in 30 seconds")
-#     await asyncio.sleep(30)
-#     print("Shut down")
-#     await client.close()
 
-
-async def auto_fetch(users):
+async def auto_fetch():
     cpt = 0
     while True:
+        users = [await client.fetch_user(id) for id in DISCORD_USERS]
         try:
             avail_tab, avail, msg = await get_availability()
+            interest = any(((avail_el > 0) and (avail_el in REZ))
+                           for avail_el in avail_tab)
             if avail is None:
                 for user in users:
                     await user.send("Erreur")
-            elif (avail_tab is not None) and any(avail_tab):
+            elif (avail_tab is not None) and interest:
                 print(avail)
                 for user in users:
-                    await user.send(f"<@{user.id}> : Availaible housing \n" + avail)
-            elif cpt % (12*6) == 0:  # Reminder bot is running every 6 hours, remove if not needed
-                cpt = 0
+                    await user.send(f"<@{user.id}> : Attention logements dispos \n" + print_avail(avail_tab) + str(avail_tab))
+            elif cpt % (12*6) == 0:  # every 6 hour
                 for user in users:
-                    await user.send("No available housing since the last time")
+                    await user.send("Pas de logement dispo depuis la dernière fois")
             for user in users:
                 if msg != "":
                     await user.send(msg)
         except Exception as e:
             for user in users:
-                await user.send(f"Error in auto_fetch: {e}")
+                await user.send(f"Erreur dans auto_fetch: {e}")
         cpt += 1
-        await asyncio.sleep(5*60)  # Change to modify refresh rate (here 5 min)
+        await asyncio.sleep(5*60)  # 5 min
 
 
 client.run(DISCORD_TOKEN)
