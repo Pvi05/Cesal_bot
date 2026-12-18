@@ -6,6 +6,8 @@ Dans cette version, le robot extrait du site de Césal la présence de logement 
 
 Les résidences à surveiller et les utilisateurs à prévenir sont des paramètres modifiables.
 
+**Si le bot vous a été utile, n'hésitez pas à star le repo 🙏😌**
+
 ## Usage
 
 Ce robot nécessite les éléments suivants :
